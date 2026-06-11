@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Definite Integration & Area Visualizer</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- MathJS CDN for Parsing and Evaluation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/14.8.1/math.js"></script>
+    <!-- Plotly.js CDN for High-Performance Math Plotting -->
+    <script src="https://cdn.plot.ly/plotly-3.6.0.min.js" charset="utf-8"></script>
+    <!-- Lucide Icons for premium look -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Modern scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Header Navigation -->
+    <header class="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-30 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="p-2 bg-indigo-500/10 text-brand-600 dark:text-brand-500 rounded-lg">
+                <i data-lucide="calculator" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-brand-600 to-indigo-400 bg-clip-text text-transparent">
+                    IntegralCraft
+                </h1>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Definite Integration Calculator & Area Visualizer</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-4">
+            <!-- Quick Preset Helper -->
+            <div class="hidden sm:flex items-center space-x-2">
+                <span class="text-xs text-slate-400 dark:text-slate-500">Popular functions:</span>
+                <button onclick="applyPreset('polynomial')" class="px-2 py-1 text-xs bg-slate-100 dark:bg-slate-800 hover:bg-brand-100 dark:hover:bg-brand-900/40 rounded transition">Wave</button>
+                <button onclick="applyPreset('bell')" class="px-2 py-1 text-xs bg-slate-100 dark:bg-slate-800 hover:bg-brand-100 dark:hover:bg-brand-900/40 rounded transition">Bell Curve</button>
+                <button onclick="applyPreset('sine')" class="px-2 py-1 text-xs bg-slate-100 dark:bg-slate-800 hover:bg-brand-100 dark:hover:bg-brand-900/40 rounded transition">Sin(x)</button>
+            </div>
+
+            <!-- Dark/Light Theme Toggle -->
+            <button id="themeToggle" class="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition" title="Toggle theme">
+                <i data-lucide="sun" id="sunIcon" class="w-5 h-5 hidden"></i>
+                <i data-lucide="moon" id="moonIcon" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Sidebar - Controls (5 Cols) -->
+        <section class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-6">
+            
+            <!-- Section Title -->
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+                <h2 class="text-lg font-semibold flex items-center gap-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-brand-500"></i>
+                    Parameters & Setup
+                </h2>
+                <button id="resetBtn" class="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
+                </button>
+            </div>
+
+            <!-- Equation Input Group -->
+            <div class="space-y-2">
+                <label for="eqInput" class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Function $f(x)$
+                </label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-serif italic select-none">f(x) =</span>
+                    <input type="text" id="eqInput" value="x^2 - 2*x" 
+                        class="w-full pl-14 pr-10 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition font-mono outline-none"
+                        placeholder="e.g. sin(x) + 0.5 * x">
+                    <div id="statusIcon" class="absolute inset-y-0 right-0 pr-3 flex items-center">
+                        <i data-lucide="check-circle" class="w-5 h-5 text-emerald-500"></i>
+                    </div>
+                </div>
+                <!-- Error Message Banner -->
+                <div id="mathError" class="hidden text-xs text-rose-500 bg-rose-500/10 p-3 rounded-lg border border-rose-500/20 flex items-start gap-2">
+                    <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span id="errorMessage">Invalid equation syntax.</span>
+                </div>
+            </div>
+
+            <!-- Preset Selector Dropdown -->
+            <div class="space-y-2">
+                <label for="presetSelect" class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Select a Template Preset
+                </label>
+                <select id="presetSelect" class="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-brand-500 transition text-sm">
+                    <option value="custom">-- Custom Equation --</option>
+                    <option value="polynomial" selected>Polynomial Wave (x² - 2x)</option>
+                    <option value="bell">Gaussian Bell Curve (e^(-x²))</option>
+                    <option value="sine">Sine Wave (sin(x))</option>
+                    <option value="damped">Damped Harmonic Oscillator (e^(-0.2*x)*cos(2*x))</option>
+                    <option value="semi">Upper Semicircle (sqrt(4 - x²))</option>
+                    <option value="absolute">Absolute Value (abs(x) - 1)</option>
+                </select>
+            </div>
+
+            <!-- Limits (a and b) Slider & Number inputs -->
+            <div class="grid grid-cols-2 gap-4">
+                <!-- Limit a -->
+                <div class="space-y-2 p-3 bg-slate-50 dark:bg-slate-950/50 rounded-xl border border-slate-100 dark:border-slate-800/80">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-semibold text-slate-400">Lower Limit (a)</span>
+                        <input type="number" id="inputA" value="0" step="0.1" class="w-16 bg-white dark:bg-slate-900 text-right px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-800 text-xs font-mono outline-none">
+                    </div>
+                    <input type="range" id="sliderA" min="-10" max="10" step="0.1" value="0" class="w-full accent-indigo-500 h-1 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Limit b -->
+                <div class="space-y-2 p-3 bg-slate-50 dark:bg-slate-950/50 rounded-xl border border-slate-100 dark:border-slate-800/80">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-semibold text-slate-400">Upper Limit (b)</span>
+                        <input type="number" id="inputB" value="3" step="0.1" class="w-16 bg-white dark:bg-slate-900 text-right px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-800 text-xs font-mono outline-none">
+                    </div>
+                    <input type="range" id="sliderB" min="-10" max="10" step="0.1" value="3" class="w-full accent-indigo-500 h-1 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                </div>
+            </div>
+
+            <!-- Approximation Settings Panel -->
+            <div class="space-y-4 border-t border-slate-100 dark:border-slate-800 pt-4">
+                <div class="flex items-center justify-between">
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                        Integration & Subdivisions
+                    </label>
+                    <span class="text-xs text-brand-500 bg-brand-500/10 px-2 py-0.5 rounded-full font-mono font-semibold" id="nDisplay">N = 20</span>
+                </div>
+
+                <!-- Method selection pill buttons -->
+                <div class="grid grid-cols-2 gap-2 text-xs" id="methodGroup">
+                    <button type="button" data-method="left_riemann" class="py-2 px-3 rounded-lg border text-center transition font-medium border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">Left Riemann</button>
+                    <button type="button" data-method="right_riemann" class="py-2 px-3 rounded-lg border text-center transition font-medium border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">Right Riemann</button>
+                    <button type="button" data-method="midpoint_riemann" class="py-2 px-3 rounded-lg border text-center transition font-medium border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">Midpoint Sum</button>
+                    <button type="button" data-method="trapezoidal" class="py-2 px-3 rounded-lg border text-center transition font-medium border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">Trapezoidal Rule</button>
+                    <button type="button" data-method="simpson" class="col-span-2 py-2.5 px-3 rounded-lg border text-center transition font-bold text-sm bg-brand-500/10 text-brand-600 dark:text-brand-400 border-brand-500/30">Simpson's Rule (Parabolic)</button>
+                </div>
+
+                <!-- Number of Partition Blocks Slider -->
+                <div class="space-y-2">
+                    <input type="range" id="sliderN" min="2" max="200" step="2" value="20" class="w-full accent-indigo-500 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-400">
+                        <span>Min (2 blocks)</span>
+                        <span>Max accuracy (200 blocks)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shading and Grid Vis Toggles -->
+            <div class="border-t border-slate-100 dark:border-slate-800 pt-4 flex flex-wrap gap-4 items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="showShapesCheck" checked class="rounded border-slate-300 dark:border-slate-700 text-brand-600 focus:ring-brand-500 w-4 h-4">
+                    <span>Draw Approximation Shapes</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="autoScaleCheck" checked class="rounded border-slate-300 dark:border-slate-700 text-brand-600 focus:ring-brand-500 w-4 h-4">
+                    <span>Auto-Scale Viewport</span>
+                </label>
+            </div>
+
+        </section>
+
+        <!-- Right Visualizer & Results Panel (7 Cols) -->
+        <section class="lg:col-span-7 flex flex-col gap-6">
+            
+            <!-- Realtime Metrics Dashboard Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                
+                <!-- Approximation Card -->
+                <div class="bg-gradient-to-br from-indigo-500 to-brand-600 text-white rounded-2xl p-5 shadow-md border border-brand-500/20 relative overflow-hidden">
+                    <div class="absolute right-3 top-3 opacity-15">
+                        <i data-lucide="calculator" class="w-12 h-12"></i>
+                    </div>
+                    <span class="text-xs text-indigo-100 font-semibold tracking-wider uppercase">Approximated Area</span>
+                    <h3 id="approxResult" class="text-2xl font-black font-mono mt-1">Calculating...</h3>
+                    <div class="mt-2 text-xs text-indigo-100/80 flex items-center gap-1">
+                        <span id="selectedMethodBadge">Simpson's Rule</span>
+                    </div>
+                </div>
+
+                <!-- True Integral Card (N = 10k reference) -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm relative">
+                    <div class="absolute right-3 top-3 text-slate-300 dark:text-slate-700">
+                        <i data-lucide="infinity" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-xs text-slate-400 font-medium">True Integral (Exact)</span>
+                    <h3 id="trueResult" class="text-2xl font-bold font-mono text-slate-800 dark:text-slate-100 mt-1">Calculating...</h3>
+                    <p class="text-[10px] text-slate-400 mt-2">Calculated with high-density Riemann model</p>
+                </div>
+
+                <!-- Error Analysis Card -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                    <span class="text-xs text-slate-400 font-medium">Error Profile</span>
+                    <div class="mt-1">
+                        <h3 id="errorValue" class="text-2xl font-bold font-mono text-slate-800 dark:text-slate-100">0.00%</h3>
+                        <p id="errorStatus" class="text-[10px] text-slate-500 mt-2">Perfect match or negligible error</p>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Plot Window -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex-1 flex flex-col min-h-[450px]">
+                <div class="bg-slate-50/50 dark:bg-slate-900/50 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                        <span class="text-xs font-semibold text-slate-500">Live Mathematical Canvas</span>
+                    </div>
+                    <div class="flex items-center space-x-2 text-[10px] text-slate-400">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-indigo-500 inline-block"></span>f(x)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2 bg-indigo-500/20 inline-block"></span>Definite Integral</span>
+                    </div>
+                </div>
+                <!-- Interactive Graph Area -->
+                <div class="relative flex-1 bg-slate-50/30 dark:bg-slate-950/20">
+                    <div id="plotContainer" class="w-full h-full min-h-[420px]"></div>
+                </div>
+            </div>
+
+            <!-- Mathematical Explanation & Formulation Section -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                <h3 class="text-sm font-semibold flex items-center gap-2 mb-3">
+                    <i data-lucide="info" class="w-4 h-4 text-brand-500"></i>
+                    Formula & Integration Mechanics
+                </h3>
+                <div class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed space-y-3">
+                    <p>
+                        We are estimating the area under the curve defined by $f(x)$ bounded between $x = a$ and $x = b$. The theoretical representation of this definite integral is:
+                    </p>
+                    <div class="bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-100 dark:border-slate-800 text-center font-serif text-sm italic py-2">
+                        ∫<sub>a</sub><sup>b</sup> f(x) dx ≈ ∑ f(x<sub>i</sub>*) Δx
+                    </div>
+                    <p id="methodExplanation">
+                        Select an approximation method in the sidebar to see its formula, visual projection blocks, and mathematical characteristics in real time.
+                    </p>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center py-6 border-t border-slate-100 dark:border-slate-900 mt-8 text-xs text-slate-400">
+        <p>Built with Math.js and Plotly.js. All computations executed locally on client machine.</p>
+    </footer>
+
+    <!-- Scripts and Logic -->
+    <script>
+        // DOM Elements
+        const eqInput = document.getElementById('eqInput');
+        const inputA = document.getElementById('inputA');
+        const inputB = document.getElementById('inputB');
+        const sliderA = document.getElementById('sliderA');
+        const sliderB = document.getElementById('sliderB');
+        const sliderN = document.getElementById('sliderN');
+        const nDisplay = document.getElementById('nDisplay');
+        const presetSelect = document.getElementById('presetSelect');
+        const mathError = document.getElementById('mathError');
+        const errorMessage = document.getElementById('errorMessage');
+        const statusIcon = document.getElementById('statusIcon');
+        const approxResult = document.getElementById('approxResult');
+        const trueResult = document.getElementById('trueResult');
+        const errorValue = document.getElementById('errorValue');
+        const errorStatus = document.getElementById('errorStatus');
+        const selectedMethodBadge = document.getElementById('selectedMethodBadge');
+        const methodExplanation = document.getElementById('methodExplanation');
+        const showShapesCheck = document.getElementById('showShapesCheck');
+        const autoScaleCheck = document.getElementById('autoScaleCheck');
+        const resetBtn = document.getElementById('resetBtn');
+        const themeToggle = document.getElementById('themeToggle');
+        const sunIcon = document.getElementById('sunIcon');
+        const moonIcon = document.getElementById('moonIcon');
+
+        // Application State
+        let selectedMethod = 'simpson'; // Default integration method
+        let compiledExpr = null;
+        const presets = {
+            polynomial: { equation: "x^2 - 2*x", a: 0, b: 3 },
+            bell: { equation: "exp(-x^2)", a: -2, b: 2 },
+            sine: { equation: "sin(x)", a: 0, b: Math.PI.toFixed(4) },
+            damped: { equation: "exp(-0.2*x)*cos(2*x)", a: 0, b: 6 },
+            semi: { equation: "sqrt(4 - x^2)", a: -2, b: 2 },
+            absolute: { equation: "abs(x) - 1", a: -2.5, b: 2.5 }
+        };
+
+        const explanations = {
+            left_riemann: "<strong>Left Riemann Sum:</strong> Integrals are approximated by dividing the interval into columns, where the height of each bar is determined by the function's value at the left boundary of that block. Underestimates rising slopes and overestimates falling slopes.",
+            right_riemann: "<strong>Right Riemann Sum:</strong> Integrals are approximated by dividing the interval into columns, where the height of each bar is determined by the function's value at the right boundary of that block. Overestimates rising slopes and underestimates falling slopes.",
+            midpoint_riemann: "<strong>Midpoint Sum:</strong> Uses the function value evaluated exactly at the midpoint of each subdivision. This usually yields significantly higher accuracy than standard left or right Riemann sums.",
+            trapezoidal: "<strong>Trapezoidal Rule:</strong> Approximates the integral by connecting successive calculated heights on the function curve with linear diagonals, creating trapezoids. This follows the true shape of the slope much closer than standard rectangular blocks.",
+            simpson: "<strong>Simpson's Rule:</strong> Fits second-degree parabolas across pairs of adjacent subintervals. It provides extremely high numerical precision for continuous, smooth curves and is used as an industry standard."
+        };
+
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Check LocalStorage or preferred theme settings
+        if (localStorage.getItem('theme') === 'light') {
+            document.documentElement.classList.remove('dark');
+            sunIcon.classList.remove('hidden');
+            moonIcon.classList.add('hidden');
+        } else {
+            document.documentElement.classList.add('dark');
+            sunIcon.classList.add('hidden');
+            moonIcon.classList.remove('hidden');
+        }
+
+        // Theme Toggle Handler
+        themeToggle.addEventListener('click', () => {
+            const isLight = !document.documentElement.classList.contains('dark');
+            if (isLight) {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            } else {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            }
+            updatePlot(); // Re-plot to change theme coordinates background
+        });
+
+        // Initialize Preset selection on load
+        function initApp() {
+            setupEventListeners();
+            selectMethod('simpson');
+            applyPreset('polynomial');
+        }
+
+        // Setup User Controls Event Listeners
+        function setupEventListeners() {
+            // Function input validation
+            eqInput.addEventListener('input', () => {
+                validateAndCompileEquation();
+                presetSelect.value = 'custom';
+                updatePlot();
+            });
+
+            // Sliders & Inputs sync
+            sliderA.addEventListener('input', (e) => {
+                inputA.value = parseFloat(e.target.value).toFixed(2);
+                updatePlot();
+            });
+            inputA.addEventListener('change', (e) => {
+                sliderA.value = e.target.value;
+                updatePlot();
+            });
+
+            sliderB.addEventListener('input', (e) => {
+                inputB.value = parseFloat(e.target.value).toFixed(2);
+                updatePlot();
+            });
+            inputB.addEventListener('change', (e) => {
+                sliderB.value = e.target.value;
+                updatePlot();
+            });
+
+            sliderN.addEventListener('input', (e) => {
+                nDisplay.textContent = `N = ${e.target.value}`;
+                updatePlot();
+            });
+
+            // Visual Toggle changes
+            showShapesCheck.addEventListener('change', updatePlot);
+            autoScaleCheck.addEventListener('change', updatePlot);
+
+            // Preset selector dropdown change
+            presetSelect.addEventListener('change', (e) => {
+                if (e.target.value !== 'custom') {
+                    applyPreset(e.target.value);
+                }
+            });
+
+            // Integration approximation method buttons click listener
+            const buttons = document.querySelectorAll('#methodGroup button');
+            buttons.forEach(button => {
+                button.addEventListener('click', () => {
+                    selectMethod(button.getAttribute('data-method'));
+                });
+            });
+
+            // Reset Button
+            resetBtn.addEventListener('click', () => {
+                applyPreset('polynomial');
+            });
+        }
+
+        // Preset Apply Utility
+        function applyPreset(presetKey) {
+            const data = presets[presetKey];
+            if (!data) return;
+
+            eqInput.value = data.equation;
+            inputA.value = data.a;
+            inputB.value = data.b;
+            sliderA.value = data.a;
+            sliderB.value = data.b;
+            presetSelect.value = presetKey;
+
+            validateAndCompileEquation();
+            updatePlot();
+        }
+
+        // Select specific integration method visually & internally
+        function selectMethod(method) {
+            selectedMethod = method;
+            
+            // UI Badge & Info Text Update
+            const badges = {
+                left_riemann: "Left Riemann Sum",
+                right_riemann: "Right Riemann Sum",
+                midpoint_riemann: "Midpoint Sum",
+                trapezoidal: "Trapezoidal Rule",
+                simpson: "Simpson's Rule (Parabolic)"
+            };
+            selectedMethodBadge.textContent = badges[method];
+            methodExplanation.innerHTML = explanations[method];
+
+            // Change Active Classes of Buttons
+            const buttons = document.querySelectorAll('#methodGroup button');
+            buttons.forEach(button => {
+                const btnMethod = button.getAttribute('data-method');
+                if (btnMethod === method) {
+                    button.className = "py-2 px-3 rounded-lg border text-center transition font-bold border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400";
+                    if (method === 'simpson') {
+                        button.className = "col-span-2 py-2.5 px-3 rounded-lg border text-center transition font-bold text-sm bg-brand-500/10 text-brand-600 dark:text-brand-400 border-brand-500/30";
+                    }
+                } else {
+                    button.className = "py-2 px-3 rounded-lg border text-center transition font-medium border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50";
+                    if (button.getAttribute('data-method') === 'simpson') {
+                        button.className = "col-span-2 py-2 px-3 rounded-lg border text-center transition font-semibold text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50";
+                    }
+                }
+            });
+
+            updatePlot();
+        }
+
+        // Math.js validation & equation safety compilation
+        function validateAndCompileEquation() {
+            const rawExpr = eqInput.value;
+            try {
+                // Pre-compile the mathematical expression using mathjs
+                compiledExpr = math.compile(rawExpr);
+                
+                // Test run to check compatibility and basic parsing integrity
+                compiledExpr.evaluate({ x: 1 });
+
+                // UI Status Update: Success
+                mathError.classList.add('hidden');
+                statusIcon.innerHTML = `<i data-lucide="check-circle" class="w-5 h-5 text-emerald-500"></i>`;
+                lucide.createIcons();
+                return true;
+            } catch (err) {
+                // UI Status Update: Error parsing
+                mathError.classList.remove('hidden');
+                errorMessage.textContent = `Parse Error: ${err.message}`;
+                statusIcon.innerHTML = `<i data-lucide="alert-triangle" class="w-5 h-5 text-rose-500"></i>`;
+                lucide.createIcons();
+                compiledExpr = null;
+                return false;
+            }
+        }
+
+        // Main Evaluation function with evaluation protection
+        function evaluateFunction(xVal) {
+            if (!compiledExpr) return 0;
+            try {
+                const res = compiledExpr.evaluate({ x: xVal });
+                if (typeof res === 'number') {
+                    // Check for invalid floats/complex numbers
+                    return isNaN(res) || !isFinite(res) ? 0 : res;
+                }
+                return 0;
+            } catch (e) {
+                return 0; // Return zero as boundary fallback
+            }
+        }
+
+        // Simpson's and Riemann Math Engine Calculations
+        function computeIntegral(a, b, N, method) {
+            if (a > b) {
+                // Handle flipped integral sign mathematically
+                return -computeIntegral(b, a, N, method);
+            }
+            if (a === b) return 0;
+
+            const h = (b - a) / N;
+            let sum = 0;
+
+            switch (method) {
+                case 'left_riemann':
+                    for (let i = 0; i < N; i++) {
+                        sum += evaluateFunction(a + i * h);
+                    }
+                    return sum * h;
+
+                case 'right_riemann':
+                    for (let i = 1; i <= N; i++) {
+                        sum += evaluateFunction(a + i * h);
+                    }
+                    return sum * h;
+
+                case 'midpoint_riemann':
+                    for (let i = 0; i < N; i++) {
+                        const mid = a + (i + 0.5) * h;
+                        sum += evaluateFunction(mid);
+                    }
+                    return sum * h;
+
+                case 'trapezoidal':
+                    sum += 0.5 * (evaluateFunction(a) + evaluateFunction(b));
+                    for (let i = 1; i < N; i++) {
+                        sum += evaluateFunction(a + i * h);
+                    }
+                    return sum * h;
+
+                case 'simpson':
+                    // Simpson's rule requires a multi-interval approach
+                    // Integral approx = h/3 * [f(x0) + 4f(x1) + 2f(x2) + ... + f(xn)]
+                    let s0 = evaluateFunction(a) + evaluateFunction(b);
+                    let s1 = 0; // Odd indices
+                    let s2 = 0; // Even indices
+                    for (let i = 1; i < N; i++) {
+                        const xVal = a + i * h;
+                        if (i % 2 === 0) {
+                            s2 += evaluateFunction(xVal);
+                        } else {
+                            s1 += evaluateFunction(xVal);
+                        }
+                    }
+                    return (h / 3) * (s0 + 4 * s1 + 2 * s2);
+
+                default:
+                    return 0;
+            }
+        }
+
+        // Compute high-precision numerical integral to serve as 'True' exact value
+        function computeTrueIntegral(a, b) {
+            // Evaluates using Simpson's Rule with highly-dense subdivision of 5000 intervals
+            return computeIntegral(a, b, 5000, 'simpson');
+        }
+
+        // Plotly Graphing and Canvas Rendering Implementation
+        function updatePlot() {
+            if (!compiledExpr) return;
+
+            const aVal = parseFloat(inputA.value);
+            const bVal = parseFloat(inputB.value);
+            const nVal = parseInt(sliderN.value);
+
+            // 1. Calculate numerical approximations
+            const approx = computeIntegral(aVal, bVal, nVal, selectedMethod);
+            const exactVal = computeTrueIntegral(aVal, bVal);
+
+            // Display results in cards with proper formatting
+            approxResult.textContent = approx.toFixed(6);
+            trueResult.textContent = exactVal.toFixed(6);
+
+            // Calculate percentage and relative mathematical errors
+            const absError = Math.abs(exactVal - approx);
+            const relError = exactVal !== 0 ? (absError / Math.abs(exactVal)) * 100 : 0;
+
+            if (isNaN(relError)) {
+                errorValue.textContent = "0.00%";
+                errorStatus.textContent = "Exact or zero limit bounds";
+                errorStatus.className = "text-[10px] text-slate-400 mt-2";
+            } else if (relError < 0.001) {
+                errorValue.textContent = "0.00%";
+                errorStatus.textContent = "Perfect/negligible error match";
+                errorStatus.className = "text-[10px] text-emerald-500 font-semibold mt-2";
+            } else {
+                errorValue.textContent = `${relError.toFixed(3)}%`;
+                errorStatus.textContent = `Abs. Error: ${absError.toFixed(6)}`;
+                errorStatus.className = "text-[10px] text-amber-500 font-semibold mt-2";
+            }
+
+            // 2. Generate points for continuous mathematical curve plotting
+            const margin = Math.abs(bVal - aVal) > 0 ? Math.abs(bVal - aVal) * 0.4 : 5;
+            const xMin = Math.min(aVal, bVal) - margin;
+            const xMax = Math.max(aVal, bVal) + margin;
+            
+            const steps = 300;
+            const xCurve = [];
+            const yCurve = [];
+            for (let i = 0; i <= steps; i++) {
+                const xVal = xMin + (i * (xMax - xMin)) / steps;
+                xCurve.push(xVal);
+                yCurve.push(evaluateFunction(xVal));
+            }
+
+            // Setup Data Traces Array for Plotly
+            const traces = [];
+
+            // Trace 1: The Main Continuous Curve f(x)
+            const isDark = document.documentElement.classList.contains('dark');
+            const curveColor = '#6366f1'; // Indigo color
+
+            traces.push({
+                x: xCurve,
+                y: yCurve,
+                mode: 'lines',
+                name: 'f(x)',
+                line: { color: curveColor, width: 3 },
+                hoverinfo: 'x+y'
+            });
+
+            // Trace 2: Exact shaded integration region beneath mathematical line
+            const fillX = [];
+            const fillY = [];
+            const fillSubdivisions = 150;
+            const startX = Math.min(aVal, bVal);
+            const endX = Math.max(aVal, bVal);
+            for (let i = 0; i <= fillSubdivisions; i++) {
+                const xVal = startX + (i * (endX - startX)) / fillSubdivisions;
+                fillX.push(xVal);
+                fillY.push(evaluateFunction(xVal));
+            }
+
+            traces.push({
+                x: fillX,
+                y: fillY,
+                fill: 'tozeroy',
+                fillcolor: 'rgba(99, 102, 241, 0.15)',
+                mode: 'none',
+                name: 'Definite Area',
+                hoverinfo: 'skip'
+            });
+
+            // Trace 3: Visual Approximation Blocks (Riemann/Trapezoids)
+            if (showShapesCheck.checked && aVal !== bVal) {
+                const h = (bVal - aVal) / nVal;
+                
+                if (selectedMethod === 'left_riemann' || selectedMethod === 'right_riemann' || selectedMethod === 'midpoint_riemann') {
+                    // Riemann Rectangles tracing using Plotly path geometry or multi-traces
+                    const shapesX = [];
+                    const shapesY = [];
+                    
+                    for (let i = 0; i < nVal; i++) {
+                        const xi = aVal + i * h;
+                        const xi1 = xi + h;
+                        let height = 0;
+
+                        if (selectedMethod === 'left_riemann') height = evaluateFunction(xi);
+                        else if (selectedMethod === 'right_riemann') height = evaluateFunction(xi1);
+                        else height = evaluateFunction(xi + h / 2);
+
+                        // Tracing continuous shape borders for performance instead of drawing separate rectangles
+                        shapesX.push(xi, xi, xi1, xi1, xi);
+                        shapesY.push(0, height, height, 0, null); // Null splits drawing path
+                    }
+
+                    traces.push({
+                        x: shapesX,
+                        y: shapesY,
+                        fill: 'tozeroy',
+                        fillcolor: 'rgba(239, 68, 68, 0.25)', // Semi-transparent Red accent
+                        mode: 'lines',
+                        name: 'Riemann Blocks',
+                        line: { color: 'rgba(239, 68, 68, 0.65)', width: 1 },
+                        hoverinfo: 'skip'
+                    });
+                } 
+                else if (selectedMethod === 'trapezoidal') {
+                    // Trapezoidal Rule Visualization
+                    const shapesX = [];
+                    const shapesY = [];
+
+                    for (let i = 0; i < nVal; i++) {
+                        const xi = aVal + i * h;
+                        const xi1 = xi + h;
+                        const yi = evaluateFunction(xi);
+                        const yi1 = evaluateFunction(xi1);
+
+                        // Build continuous outline path for all Trapezoidal divisions
+                        shapesX.push(xi, xi, xi1, xi1, xi);
+                        shapesY.push(0, yi, yi1, 0, null);
+                    }
+
+                    traces.push({
+                        x: shapesX,
+                        y: shapesY,
+                        fill: 'tozeroy',
+                        fillcolor: 'rgba(16, 185, 129, 0.25)', // Semi-transparent Emerald accent
+                        mode: 'lines',
+                        name: 'Trapezoids',
+                        line: { color: 'rgba(16, 185, 129, 0.65)', width: 1 },
+                        hoverinfo: 'skip'
+                    });
+                }
+                else if (selectedMethod === 'simpson') {
+                    // Simpson's rule draws parabolic segments on each paired interval
+                    const shapesX = [];
+                    const shapesY = [];
+
+                    for (let i = 0; i < nVal; i += 2) {
+                        const x0 = aVal + i * h;
+                        const x1 = x0 + h;
+                        const x2 = x0 + 2 * h;
+
+                        const y0 = evaluateFunction(x0);
+                        const y1 = evaluateFunction(x1);
+                        const y2 = evaluateFunction(x2);
+
+                        // Fit a quadratic Lagrange polynomial: p(x) = Ax^2 + Bx + C
+                        // Evaluate standard subdivisions within these subintervals for smoothness
+                        const simpsonSteps = 10;
+                        for (let j = 0; j <= simpsonSteps; j++) {
+                            const xVal = x0 + (j * (x2 - x0)) / simpsonSteps;
+                            
+                            // Lagrange formulation formula
+                            const term0 = y0 * ((xVal - x1) * (xVal - x2)) / ((x0 - x1) * (x0 - x2));
+                            const term1 = y1 * ((xVal - x0) * (xVal - x2)) / ((x1 - x0) * (x1 - x2));
+                            const term2 = y2 * ((xVal - x0) * (xVal - x1)) / ((x2 - x0) * (x2 - x1));
+                            const yVal = term0 + term1 + term2;
+
+                            shapesX.push(xVal);
+                            shapesY.push(yVal);
+                        }
+                        
+                        // Enclose Simpson's bounding blocks back to the x-axis for visualization
+                        shapesX.push(x2, x0, x0);
+                        shapesY.push(0, 0, y0);
+
+                        // Add splitting null value to terminate block segment
+                        shapesX.push(null);
+                        shapesY.push(null);
+                    }
+
+                    traces.push({
+                        x: shapesX,
+                        y: shapesY,
+                        fill: 'tozeroy',
+                        fillcolor: 'rgba(245, 158, 11, 0.25)', // Amber transparent accent
+                        mode: 'lines',
+                        name: 'Simpson Parabolas',
+                        line: { color: 'rgba(245, 158, 11, 0.75)', width: 1.5 },
+                        hoverinfo: 'skip'
+                    });
+                }
+            }
+
+            // Trace 4: Limit bounding lines at a and b
+            traces.push({
+                x: [aVal, aVal],
+                y: [0, evaluateFunction(aVal)],
+                mode: 'lines+markers',
+                name: 'Limit a',
+                line: { color: '#ef4444', dash: 'dash', width: 2 },
+                marker: { size: 6, color: '#ef4444' }
+            });
+
+            traces.push({
+                x: [bVal, bVal],
+                y: [0, evaluateFunction(bVal)],
+                mode: 'lines+markers',
+                name: 'Limit b',
+                line: { color: '#ef4444', dash: 'dash', width: 2 },
+                marker: { size: 6, color: '#ef4444' }
+            });
+
+            // Layout Configurations adjusting for light / dark environment theme
+            const fontColor = isDark ? '#94a3b8' : '#475569';
+            const gridColor = isDark ? '#1e293b' : '#f1f5f9';
+            const zeroLineColor = isDark ? '#475569' : '#cbd5e1';
+
+            const layout = {
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                margin: { l: 40, r: 20, t: 30, b: 40 },
+                xaxis: {
+                    title: { text: 'x', font: { size: 12, color: fontColor } },
+                    gridcolor: gridColor,
+                    zerolinecolor: zeroLineColor,
+                    zerolinewidth: 2,
+                    tickfont: { color: fontColor },
+                    autorange: autoScaleCheck.checked
+                },
+                yaxis: {
+                    title: { text: 'y', font: { size: 12, color: fontColor } },
+                    gridcolor: gridColor,
+                    zerolinecolor: zeroLineColor,
+                    zerolinewidth: 2,
+                    tickfont: { color: fontColor },
+                    autorange: autoScaleCheck.checked
+                },
+                showlegend: false,
+                hovermode: 'closest',
+            };
+
+            const config = {
+                responsive: true,
+                displayModeBar: true,
+                displaylogo: false,
+                modeBarButtonsToRemove: ['select2d', 'lasso2d', 'toggleSpikelines']
+            };
+
+            Plotly.newPlot('plotContainer', traces, layout, config);
+        }
+
+        // Initialize Application Window
+        window.onload = function () {
+            initApp();
+        };
+
+        // Window resize observer to update Plotly responsive dimensioning
+        window.addEventListener('resize', () => {
+            Plotly.Plots.resize('plotContainer');
+        });
+    </script>
+</body>
+</html>
